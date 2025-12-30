@@ -1,0 +1,108 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LP = Players.LocalPlayer
+
+local espObjects = {}
+
+-- ESP erstellen
+local function createESP(player)
+    if player == LP then return end
+    
+    local function setup(char)
+        if not char then return end
+        
+        -- Alte ESP entfernen
+        if espObjects[player] then
+            for _, obj in pairs(espObjects[player]) do
+                if obj then obj:Destroy() end
+            end
+        end
+        espObjects[player] = {}
+        
+        local head = char:WaitForChild("Head", 5)
+        if not head then return end
+        
+        -- Highlight
+        local highlight = Instance.new("Highlight")
+        highlight.FillColor = Color3.fromRGB(255, 0, 0)
+        highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+        highlight.FillTransparency = 0.5
+        highlight.OutlineTransparency = 0
+        highlight.Adornee = char
+        highlight.Parent = char
+        table.insert(espObjects[player], highlight)
+        
+        -- Billboard
+        local billboard = Instance.new("BillboardGui")
+        billboard.Adornee = head
+        billboard.Size = UDim2.new(0, 100, 0, 40)
+        billboard.StudsOffset = Vector3.new(0, 2, 0)
+        billboard.AlwaysOnTop = true
+        billboard.Parent = head
+        table.insert(espObjects[player], billboard)
+        
+        -- Name
+        local nameLabel = Instance.new("TextLabel")
+        nameLabel.Size = UDim2.new(1, 0, 0.5, 0)
+        nameLabel.BackgroundTransparency = 1
+        nameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        nameLabel.TextStrokeTransparency = 0
+        nameLabel.TextScaled = true
+        nameLabel.Font = Enum.Font.GothamBold
+        nameLabel.Text = player.Name
+        nameLabel.Parent = billboard
+        
+        -- Distanz
+        local distLabel = Instance.new("TextLabel")
+        distLabel.Name = "Dist"
+        distLabel.Size = UDim2.new(1, 0, 0.5, 0)
+        distLabel.Position = UDim2.new(0, 0, 0.5, 0)
+        distLabel.BackgroundTransparency = 1
+        distLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+        distLabel.TextStrokeTransparency = 0
+        distLabel.TextScaled = true
+        distLabel.Font = Enum.Font.Gotham
+        distLabel.Text = "0m"
+        distLabel.Parent = billboard
+        table.insert(espObjects[player], distLabel)
+    end
+    
+    if player.Character then setup(player.Character) end
+    player.CharacterAdded:Connect(setup)
+end
+
+-- Distanz updaten
+RunService.RenderStepped:Connect(function()
+    local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    if not myRoot then return end
+    
+    for player, objects in pairs(espObjects) do
+        local theirRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if theirRoot then
+            local dist = math.floor((myRoot.Position - theirRoot.Position).Magnitude)
+            for _, obj in pairs(objects) do
+                if obj and obj.Name == "Dist" then
+                    obj.Text = dist .. "m"
+                end
+            end
+        end
+    end
+end)
+
+-- Alle Spieler ESP
+for _, player in pairs(Players:GetPlayers()) do
+    createESP(player)
+end
+
+Players.PlayerAdded:Connect(createESP)
+
+Players.PlayerRemoving:Connect(function(player)
+    if espObjects[player] then
+        for _, obj in pairs(espObjects[player]) do
+            if obj then obj:Destroy() end
+        end
+        espObjects[player] = nil
+    end
+end)
+
+print("✅ Player ESP aktiv")
